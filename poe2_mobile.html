@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>PoE 2 相場＆裁定ツール</title>
+<style>
+  :root {
+    --bg: #12141a;
+    --card: #1b1f29;
+    --card2: #222735;
+    --border: #30374a;
+    --text: #e8ebf2;
+    --muted: #939db2;
+    --gold: #f0c674;
+    --green: #5ce08b;
+    --orange: #e5a04d;
+    --red: #f06e6e;
+    --blue: #79b8ff;
+    --nav-h: 60px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 16px);
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(18, 20, 26, 0.95);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: calc(env(safe-area-inset-top) + 8px) 12px 8px;
+  }
+  .hdr-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .hdr-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--gold);
+    white-space: nowrap;
+  }
+  .hdr-meta {
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  main { padding: 10px 12px; max-width: 820px; margin: 0 auto; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--gold);
+    margin: 0 0 8px;
+  }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .row:last-child { margin-bottom: 0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .field { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+  .field label { font-size: 11px; color: var(--muted); }
+
+  input, select, button {
+    font-family: inherit;
+    font-size: 16px; /* iOS自動ズーム防止 */
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #101218;
+    color: var(--text);
+    padding: 7px 9px;
+    min-width: 0;
+  }
+  select, input[type="text"], input[type="number"], input[type="url"] { width: 100%; }
+  button {
+    background: #2b3244;
+    border-color: #414c66;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:active { opacity: 0.8; }
+  button.primary { background: #364a72; border-color: #5777b5; color: #fff; }
+  button.danger { background: #4a282e; border-color: #82444f; color: #ffd4dc; }
+  button.sm { font-size: 12px; padding: 5px 9px; }
+
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    padding: 4px 0;
+  }
+  .check-row input[type="checkbox"] { width: 18px; height: 18px; margin: 0; }
+
+  /* スキャナーカード */
+  .route-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  .route-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .route-pct { font-size: 17px; font-weight: 800; color: var(--green); }
+  .route-eff { font-size: 13px; font-weight: 700; color: var(--blue); }
+  .route-eff.ok { color: var(--green); }
+  .route-eff.warn { color: var(--orange); }
+  .route-path { font-size: 14px; font-weight: 700; line-height: 1.35; margin-bottom: 4px; }
+  .route-cats { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .route-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 10px;
+    font-size: 12px;
+    color: #c8d0e0;
+    margin-bottom: 8px;
+  }
+  .route-stats b { color: var(--gold); font-weight: 600; }
+  .route-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+
+  /* 2通貨比較テーブル */
+  .pair-big {
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--gold);
+    padding: 6px 4px 2px;
+    line-height: 1.45;
+  }
+  .sub-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  .sub-tabs button { flex: 1; background: var(--card); }
+  .sub-tabs button.active { background: #313b54; border-color: var(--gold); color: var(--gold); }
+  .rate-list-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 10px;
+    border-bottom: 1px solid #252b3a;
+    gap: 8px;
+  }
+  .rate-list-item:active { background: #23293a; }
+  .rl-name { font-size: 13px; font-weight: 600; }
+  .rl-cat { font-size: 11px; color: var(--muted); }
+  .rl-vals { text-align: right; font-size: 12px; white-space: nowrap; }
+  .rl-vals .main-v { color: var(--gold); font-weight: 700; font-size: 13px; }
+
+  /* 板検証の比率入力 */
+  .ratio-box {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+    margin-bottom: 8px;
+  }
+  .ratio-hdr {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .ratio-dir {
+    display: grid;
+    grid-template-columns: 1fr auto 74px auto 74px;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 5px;
+    font-size: 12px;
+  }
+  .ratio-dir:last-child { margin-bottom: 0; }
+  .ratio-dir input { padding: 5px 6px; text-align: right; font-size: 15px; }
+  .colon { color: var(--gold); font-weight: 800; }
+
+  .res-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  .res-steps { font-size: 12px; color: #c9d1e0; line-height: 1.45; margin: 4px 0 6px; }
+  .res-gross { font-size: 16px; font-weight: 800; margin-bottom: 4px; }
+  .res-gold { font-size: 12px; color: var(--gold); margin-bottom: 3px; }
+  .res-eff { font-size: 12px; color: var(--blue); margin-bottom: 4px; }
+  .res-net { font-size: 14px; font-weight: 700; }
+  .c-green { color: var(--green); }
+  .c-red { color: var(--red); }
+  .c-muted { color: var(--muted); }
+
+  /* 除外リストチップ */
+  .bl-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 0;
+    border-bottom: 1px solid #262d3c;
+    font-size: 13px;
+  }
+
+  /* 下部ナビ */
+  nav {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: #161922;
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    z-index: 30;
+  }
+  nav button {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    color: var(--muted);
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px;
+  }
+  nav button .ico { font-size: 18px; line-height: 1; }
+  nav button.active { color: var(--gold); background: rgba(240, 198, 116, 0.08); }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px);
+    transform: translateX(-50%);
+    background: #2b3449;
+    border: 1px solid var(--gold);
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    z-index: 50;
+    display: none;
+    max-width: 90vw;
+    text-align: center;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #283044;
+    color: var(--gold);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hdr-top">
+    <span class="hdr-title">PoE 2 裁定</span>
+    <select id="leagueSelect" style="flex:1; padding:5px 8px; font-size:14px;"></select>
+    <button id="refreshBtn" class="sm primary">更新</button>
+  </div>
+  <div class="hdr-meta">
+    <span id="statusText">GAS URLを設定してください</span>
+    <span id="summaryMini"></span>
+  </div>
+</header>
+
+<main>
+  <!-- ==================== タブ1: 全アイテム裁定スキャナー ==================== -->
+  <section id="tab-scan" class="tab-panel active">
+    <div class="card">
+      <div class="grid-2">
+        <div class="field">
+          <label>並び順</label>
+          <select id="scanSort">
+            <option value="profit_per_10k_gold_hub">1万Gあたり利益 (Gold効率)</option>
+            <option value="profit_pct">利益率 (%) 順</option>
+            <option value="est_profit_hub">推定最大利益 順</option>
+            <option value="min_edge_hub">最小辺出来高 順</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>レート算出</label>
+          <select id="scanMode">
+            <option value="vwap">実約定平均 (VWAP)</option>
+            <option value="conservative">保守的 (スプレッド不利)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label id="minVolLabel">最小出来高 (基準換算)</label>
+          <input id="scanMinVol" type="number" min="0" step="50" value="100" />
+        </div>
+        <div class="field">
+          <label>最小利益率 (%)</label>
+          <input id="scanMinProfit" type="number" step="0.5" value="1" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>起点アイテム</label>
+          <select id="scanStart"></select>
+        </div>
+      </div>
+
+      <div class="row">
+        <input id="scanKeyword" type="text" placeholder="ルート名で絞り込み（例: 神のオーブ, Omen）" />
+      </div>
+
+      <div class="row" style="justify-content: space-between;">
+        <label class="check-row">
+          <input id="scanCurrencyOnly" type="checkbox" />
+          カレンシーのみ
+        </label>
+        <button id="openBlQuickBtn" class="sm">除外管理 (0)</button>
+      </div>
+    </div>
+
+    <div id="scanCountText" style="font-size:12px; color:var(--gold); margin: 0 2px 8px; font-weight:700;"></div>
+    <div id="scanList"></div>
+  </section>
+
+  <!-- ==================== タブ2: 左右2アイテム比較 ＆ 全一覧 ==================== -->
+  <section id="tab-pair" class="tab-panel">
+    <div class="card">
+      <div class="row">
+        <input id="leftAmount" type="number" min="0.01" step="1" value="1" style="width:76px; flex:none;" />
+        <select id="leftSelect" style="flex:1;"></select>
+        <button id="swapBtn" class="sm" style="flex:none;">⇄</button>
+      </div>
+      <div class="row">
+        <span style="font-size:12px; color:var(--muted); width:76px; text-align:right; flex:none;">比較先(右):</span>
+        <select id="rightSelect" style="flex:1;"></select>
+      </div>
+      <div id="pairResult" class="pair-big">-</div>
+    </div>
+
+    <div class="row">
+      <input id="pairSearch" type="text" placeholder="一覧を絞り込み（アイテム名・カテゴリ）" />
+    </div>
+    <div class="sub-tabs">
+      <button id="subLeftBtn" class="active">左基準（他すべて）</button>
+      <button id="subRightBtn">右基準（他すべて）</button>
+    </div>
+    <div class="card" style="padding:0 10px;" id="pairTableWrap"></div>
+  </section>
+
+  <!-- ==================== タブ3: 3アイテム板検証（比率＆Gold効率） ==================== -->
+  <section id="tab-tri" class="tab-panel">
+    <div class="card">
+      <div class="field" style="margin-bottom:6px;">
+        <label>アイテム A（開始・回収）</label>
+        <select id="triA"></select>
+      </div>
+      <div class="field" style="margin-bottom:6px;">
+        <label>アイテム B</label>
+        <select id="triB"></select>
+      </div>
+      <div class="field" style="margin-bottom:8px;">
+        <label>アイテム C</label>
+        <select id="triC"></select>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>開始枚数 (A)</label>
+          <input id="triStart" type="number" min="0.01" step="1" value="10" />
+        </div>
+        <div class="field">
+          <label id="goldValLabel">1万G換算コスト</label>
+          <input id="goldVal10k" type="number" min="0" step="0.5" value="0" />
+        </div>
+      </div>
+
+      <div class="row" style="gap:6px;">
+        <div class="field">
+          <label id="feeALabel">A受取G</label>
+          <input id="feeA" type="number" min="0" step="10" value="150" />
+        </div>
+        <div class="field">
+          <label id="feeBLabel">B受取G</label>
+          <input id="feeB" type="number" min="0" step="10" value="150" />
+        </div>
+        <div class="field">
+          <label id="feeCLabel">C受取G</label>
+          <input id="feeC" type="number" min="0" step="10" value="150" />
+        </div>
+      </div>
+
+      <div class="row" style="justify-content:space-between; flex-wrap:wrap;">
+        <label class="check-row">
+          <input id="lockInverse" type="checkbox" />
+          逆向き比率を自動反転
+        </label>
+        <div style="display:flex; gap:6px;">
+          <button id="resetVwapBtn" class="sm">VWAP戻し</button>
+          <button id="resetConsBtn" class="sm">保守的戻し</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3ペア比率入力 -->
+    <div class="ratio-box">
+      <div class="ratio-hdr"><span>ペア A ⇄ B（支払 : 受取）</span><span id="srcAB">-</span></div>
+      <div class="ratio-dir">
+        <span id="lblAB">A→B</span><span class="colon">|</span>
+        <input id="giveAB" type="number" step="any" min="0.01" />
+        <span class="colon">:</span>
+        <input id="getAB" type="number" step="any" min="0.01" />
+      </div>
+      <div class="ratio-dir">
+        <span id="lblBA">B→A</span><span class="colon">|</span>
+        <input id="giveBA" type="number" step="any" min="0.01" />
+        <span class="colon">:</span>
+        <input id="getBA" type="number" step="any" min="0.01" />
+      </div>
+    </div>
+
+    <div class="ratio-box">
+      <div class="ratio-hdr"><span>ペア B ⇄ C（支払 : 受取）</span><span id="srcBC">-</span></div>
+      <div class="ratio-dir">
+        <span id="lblBC">B→C</span><span class="colon">|</span>
+        <input id="giveBC" type="number" step="any" min="0.01" />
+        <span class="colon">:</span>
+        <input id="getBC" type="number" step="any" min="0.01" />
+      </div>
+      <div class="ratio-dir">
+        <span id="lblCB">C→B</span><span class="colon">|</span>
+        <input id="giveCB" type="number" step="any" min="0.01" />
+        <span class="colon">:</span>
+        <input id="getCB" type="number" step="any" min="0.01" />
+      </div>
+    </div>
+
+    <div class="ratio-box">
+      <div class="ratio-hdr"><span>ペア C ⇄ A（支払 : 受取）</span><span id="srcCA">-</span></div>
+      <div class="ratio-dir">
+        <span id="lblCA">C→A</span><span class="colon">|</span>
+        <input id="giveCA" type="number" step="any" min="0.01" />
+        <span class="colon">:</span>
+        <input id="getCA" type="number" step="any" min="0.01" />
+      </div>
+      <div class="ratio-dir">
+        <span id="lblAC">A→C</span><span class="colon">|</span>
+        <input id="giveAC" type="number" step="any" min="0.01" />
+        <span class="colon">:</span>
+        <input id="getAC" type="number" step="any" min="0.01" />
+      </div>
+    </div>
+
+    <div id="cwResult" class="res-card"></div>
+    <div id="ccwResult" class="res-card"></div>
+    <div id="bridgeResult" class="card" style="font-size:12px; line-height:1.5;"></div>
+  </section>
+
+  <!-- ==================== タブ4: 設定・Discord通知・除外管理 ==================== -->
+  <section id="tab-settings" class="tab-panel">
+    <div class="card">
+      <h3 class="card-title">GAS 接続設定（この端末に保存）</h3>
+      <div class="field" style="margin-bottom:8px;">
+        <label>GAS ウェブアプリ URL（.../exec）</label>
+        <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/xxxxx/exec" />
+      </div>
+      <div class="row">
+        <input id="pinInput" type="text" placeholder="書き込みPIN（GAS側で設定した場合のみ）" />
+        <button id="saveGasBtn" class="primary">接続＆取得</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">Discord 毎時自動通知（GAS側へ同期保存）</h3>
+      <label class="check-row" style="margin-bottom:6px;">
+        <input id="notifyEnabled" type="checkbox" checked />
+        新ダイジェスト公開時にDiscordへ自動通知する
+      </label>
+      <div class="field" style="margin-bottom:8px;">
+        <label id="webhookLabel">Discord Webhook URL（未設定）</label>
+        <input id="webhookInput" type="url" placeholder="新規登録・変更時のみURLを入力" />
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>通知 利益率閾値 (%)</label>
+          <input id="notifyThreshold" type="number" min="0.1" step="0.5" value="5" />
+        </div>
+        <div class="field">
+          <label>通知対象リーグ</label>
+          <select id="notifyLeague"></select>
+        </div>
+      </div>
+      <div style="font-size:11px; color:var(--muted); margin-bottom:8px;">
+        ※ 最小出来高・レート算出・並び順・カレンシー限定・除外リスト・Gold単価も現在設定で同期されます。
+      </div>
+      <div class="row">
+        <button id="syncSaveBtn" class="primary" style="flex:1;">設定をGASへ保存</button>
+        <button id="testDiscordBtn" style="flex:1;">Discordテスト送信</button>
+      </div>
+      <div id="lastNotifyInfo" style="font-size:11px; color:var(--muted); margin-top:6px;"></div>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">除外リスト（ブラックリスト）</h3>
+      <div class="row">
+        <select id="blAddSelect" style="flex:1;"></select>
+        <button id="blAddBtn" class="sm primary">追加</button>
+        <button id="blClearBtn" class="sm danger">全解除</button>
+      </div>
+      <div id="blList"></div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="scan" class="active"><span class="ico">🔍</span><span>スキャン</span></button>
+  <button data-tab="pair"><span class="ico">⇄</span><span>左右比較</span></button>
+  <button data-tab="tri"><span class="ico">📐</span><span>板検証</span></button>
+  <button data-tab="settings"><span class="ico">⚙️</span><span>設定・通知</span></button>
+</nav>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const DEFAULT_GOLD_FEE_KEYWORDS = [
+  [["mirror", "カランドラの鏡"], 2000],
+  [["chance", "チャンスのオーブ"], 1000],
+  [["divine", "神のオーブ"], 800],
+  [["annul", "消去のオーブ"], 400],
+  [["chaos", "混沌のオーブ"], 160],
+  [["exalted", "高貴なオーブ"], 120],
+  [["regal", "王者のオーブ"], 100],
+  [["vaal", "ヴァールオーブ"], 100],
+  [["alchemy", "錬金術のオーブ"], 80],
+  [["transmutation", "変成のオーブ"], 25],
+  [["augmentation", "増強のオーブ"], 25],
+  [["wisdom", "鑑定の巻物"], 1],
+];
+const FALLBACK_GOLD_FEE = 150;
+
+const state = {
+  gasUrl: localStorage.getItem("poe2_gas_url") || "",
+  pin: localStorage.getItem("poe2_gas_pin") || "",
+  payload: null,
+  graph: { items: [], itemById: {}, edges: {}, hubId: null },
+  scanResults: [],
+  pairSide: "left",
+  config: {
+    notifyEnabled: true,
+    hasWebhook: false,
+    webhookHint: "",
+    league: "",
+    rateMode: "vwap",
+    sortKey: "profit_per_10k_gold_hub",
+    minVol: 100,
+    minProfit: 1.0,
+    notifyThreshold: 5.0,
+    currencyOnly: false,
+    goldValuePer10kHub: 0,
+    blacklist: [],
+    blacklistNames: {},
+    goldFeeOverrides: {},
+  },
+  updatingTri: false,
+};
+
+const $ = (id) => document.getElementById(id);
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+function shortName(name, len = 10) {
+  return name.length <= len ? name : name.slice(0, len - 1) + "…";
+}
+
+function fmtRate(v) {
+  if (!v || v <= 0) return "-";
+  if (v >= 10000) return Math.round(v).toLocaleString();
+  if (v >= 1000) return v.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  if (v >= 10) return v.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  if (v >= 0.1) return v.toFixed(3);
+  return v.toFixed(5);
+}
+
+function fmtSigned(v) {
+  if (Math.abs(v) < 1e-9) return "0";
+  return (v >= 0 ? "+" : "-") + fmtRate(Math.abs(v));
+}
+
+function rateToRatio(rate) {
+  if (!rate || rate <= 0) return [1, 1];
+  if (rate >= 1) return [1, Math.min(10000000, Number(rate.toFixed(2)))];
+  const inv = 1 / rate;
+  if (inv <= 10000000) return [Number(inv.toFixed(2)), 1];
+  return [10000000, Math.max(0.01, Number((10000000 * rate).toFixed(2)))];
+}
+
+function guessGoldFee(item) {
+  const ov = state.config.goldFeeOverrides || {};
+  if (ov[item.id] !== undefined) return Number(ov[item.id]);
+  const hay = `${item.id} ${item.name}`.toLowerCase();
+  for (const [kws, fee] of DEFAULT_GOLD_FEE_KEYWORDS) {
+    if (kws.some((kw) => hay.includes(kw))) return fee;
+  }
+  return FALLBACK_GOLD_FEE;
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = "none"; }, 2600);
+}
+
+function switchTab(name) {
+  document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+  document.querySelectorAll("nav button").forEach((b) => b.classList.remove("active"));
+  $(`tab-${name}`).classList.add("active");
+  document.querySelector(`nav button[data-tab="${name}"]`).classList.add("active");
+  window.scrollTo(0, 0);
+}
+
+/* =========================================================
+ * GAS通信（GET / POST）
+ * ========================================================= */
+
+async function fetchFromGas(force = false) {
+  if (!state.gasUrl) {
+    $("statusText").textContent = "設定タブでGAS URLを入力してください";
+    switchTab("settings");
+    return;
+  }
+  $("refreshBtn").disabled = true;
+  $("statusText").textContent = "最新データを取得中...";
+  try {
+    const sep = state.gasUrl.includes("?") ? "&" : "?";
+    const url = force ? `${state.gasUrl}${sep}force=1` : state.gasUrl;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "取得失敗");
+
+    state.payload = data;
+    if (data.config) {
+      state.config = Object.assign({}, state.config, data.config);
+      applyConfigToUI();
+    }
+    if (data.lastNotifiedTs) {
+      const d = new Date(data.lastNotifiedTs * 1000);
+      $("lastNotifyInfo").textContent = `最終Discord通知済みダイジェスト: ${d.toLocaleString("ja-JP")}`;
+    }
+
+    populateLeagues(data.leagues || []);
+    toast("相場データを更新しました");
+  } catch (err) {
+    $("statusText").textContent = `エラー: ${err.message}`;
+    toast("データ取得エラー");
+  } finally {
+    $("refreshBtn").disabled = false;
+  }
+}
+
+async function postToGas(action = "save_config", extraConfig = {}) {
+  if (!state.gasUrl) {
+    toast("先にGAS URLを設定してください");
+    return null;
+  }
+  collectConfigFromUI();
+  const payload = {
+    action,
+    pin: state.pin,
+    config: Object.assign({}, state.config, extraConfig),
+  };
+  try {
+    const res = await fetch(state.gasUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "送信失敗");
+    if (data.config) {
+      state.config = Object.assign({}, state.config, data.config);
+      updateWebhookLabel();
+    }
+    return data;
+  } catch (err) {
+    toast(`通信エラー: ${err.message}`);
+    return null;
+  }
+}
+
+let autoSaveTimer = null;
+function scheduleSyncConfig() {
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(() => {
+    if (state.gasUrl) postToGas("save_config");
+  }, 800);
+}
+
+/* =========================================================
+ * グラフ構築 & 裁定スキャン
+ * ========================================================= */
+
+function buildLeagueGraph(rawMarkets, meta) {
+  const edges = {};
+  for (const [u, v, vu, vv, consUV, consVU] of rawMarkets) {
+    if (!edges[u]) edges[u] = {};
+    if (!edges[v]) edges[v] = {};
+    edges[u][v] = { vwap: vv / vu, conservative: consUV, vol_src: vu, vol_dst: vv };
+    edges[v][u] = { vwap: vu / vv, conservative: consVU, vol_src: vv, vol_dst: vu };
+  }
+  const ids = Object.keys(edges);
+  if (!ids.length) return { items: [], itemById: {}, edges: {}, hubId: null };
+
+  let hubId = ids[0];
+  for (const id of ids) {
+    if (Object.keys(edges[id]).length > Object.keys(edges[hubId]).length) hubId = id;
+  }
+
+  const pv = { [hubId]: 1.0 };
+  const q = [hubId];
+  for (let i = 0; i < q.length; i++) {
+    const cur = q[i];
+    const nbrs = Object.keys(edges[cur]).sort((a, b) => edges[cur][b].vol_src - edges[cur][a].vol_src);
+    for (const nxt of nbrs) {
+      if (pv[nxt] === undefined) {
+        pv[nxt] = edges[nxt][cur].vwap * pv[cur];
+        q.push(nxt);
+      }
+    }
+  }
+
+  const items = [];
+  const itemById = {};
+  for (const cid of ids) {
+    if (!pv[cid] || pv[cid] <= 0) continue;
+    let volHub = 0;
+    for (const nxt of Object.keys(edges[cid])) {
+      volHub += edges[cid][nxt].vol_src * pv[cid];
+    }
+    const m = meta[cid] || [cid, "その他", 0];
+    const it = {
+      id: cid, name: m[0], category: m[1], isCurrency: m[2] === 1,
+      primaryValue: pv[cid], volumeHub: volHub,
+    };
+    items.push(it);
+    itemById[cid] = it;
+  }
+  for (const u of ids) {
+    const pvu = itemById[u]?.primaryValue || 0;
+    for (const v of Object.keys(edges[u])) {
+      edges[u][v].vol_hub = edges[u][v].vol_src * pvu;
+    }
+  }
+  items.sort((a, b) => b.volumeHub - a.volumeHub);
+  return { items, itemById, edges, hubId };
+}
+
+function runScanner() {
+  const { edges, itemById, items } = state.graph;
+  if (!items.length) return;
+
+  const mode = $("scanMode").value;
+  const minVol = Number($("scanMinVol").value || 0);
+  const minPct = Number($("scanMinProfit").value || 0);
+  const startId = $("scanStart").value || "";
+  const curOnly = $("scanCurrencyOnly").checked;
+  const excluded = new Set(state.config.blacklist || []);
+
+  const feeCache = {};
+  for (const it of items) feeCache[it.id] = guessGoldFee(it);
+
+  const adj = {};
+  const adjLookup = {};
+  for (const u of Object.keys(edges)) {
+    if (excluded.has(u)) continue;
+    const ui = itemById[u];
+    if (!ui || (curOnly && !ui.isCurrency)) continue;
+    const list = [];
+    const map = {};
+    for (const v of Object.keys(edges[u])) {
+      if (excluded.has(v)) continue;
+      const vi = itemById[v];
+      if (!vi || (curOnly && !vi.isCurrency)) continue;
+      const info = edges[u][v];
+      if ((info.vol_hub || 0) < minVol || (info[mode] || 0) <= 0) continue;
+      list.push([v, info]);
+      map[v] = info;
+    }
+    if (list.length) { adj[u] = list; adjLookup[u] = map; }
+  }
+
+  const results = [];
+  const seen = new Set();
+  const startNodes = startId ? (adj[startId] ? [startId] : []) : Object.keys(adj);
+
+  for (const a of startNodes) {
+    for (const [b, eAB] of adj[a]) {
+      if (b === a || !adj[b]) continue;
+      for (const [c, eBC] of adj[b]) {
+        if (c === a || c === b) continue;
+        const eCA = adjLookup[c]?.[a];
+        if (!eCA) continue;
+
+        let ra = a, rb = b, rc = c, e1 = eAB, e2 = eBC, e3 = eCA;
+        if (!startId) {
+          const triple = [a, b, c];
+          let best = 0;
+          for (let t = 1; t < 3; t++) {
+            const vt = itemById[triple[t]].volumeHub;
+            const vb = itemById[triple[best]].volumeHub;
+            if (vt > vb || (vt === vb && triple[t] > triple[best])) best = t;
+          }
+          ra = triple[best]; rb = triple[(best + 1) % 3]; rc = triple[(best + 2) % 3];
+          const key = `${ra}|${rb}|${rc}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          e1 = adjLookup[ra][rb]; e2 = adjLookup[rb][rc]; e3 = adjLookup[rc][ra];
+        }
+
+        const r1 = e1[mode], r2 = e2[mode], r3 = e3[mode];
+        const mult = r1 * r2 * r3;
+        const pct = (mult - 1) * 100;
+        if (pct < minPct) continue;
+
+        const capA = Math.min(e1.vol_src, e2.vol_src / r1, e3.vol_src / (r1 * r2));
+        const pvA = itemById[ra].primaryValue;
+        const estProfitHub = capA * (mult - 1) * pvA;
+        const minEdgeHub = Math.min(e1.vol_hub, e2.vol_hub, e3.vol_hub);
+        const gPerA = r1 * feeCache[rb] + r1 * r2 * feeCache[rc] + mult * feeCache[ra];
+        const bGold = Math.ceil(capA * gPerA);
+        const p10k = gPerA > 0 ? (((mult - 1) * pvA) / gPerA) * 10000 : 0;
+
+        results.push({
+          a: ra, b: rb, c: rc, r1, r2, r3,
+          profit_pct: pct,
+          bottleneck_a: capA,
+          est_profit_hub: estProfitHub,
+          min_edge_hub: minEdgeHub,
+          bottleneck_gold: bGold,
+          profit_per_10k_gold_hub: p10k,
+          rateMode: mode,
+        });
+      }
+    }
+  }
+
+  state.scanResults = results;
+  renderScanList();
+}
+
+function renderScanList() {
+  const { itemById, hubId } = state.graph;
+  const hubName = shortName(itemById[hubId]?.name || "基準", 8);
+  const sortKey = $("scanSort").value;
+  const kw = $("scanKeyword").value.trim().toLowerCase();
+  const goldLine = Number($("goldVal10k").value || 0);
+
+  let rows = state.scanResults.filter((r) => {
+    if (!kw) return true;
+    const hay = `${itemById[r.a].name} ${itemById[r.b].name} ${itemById[r.c].name} ${r.a} ${r.b} ${r.c}`.toLowerCase();
+    return hay.includes(kw);
+  });
+  rows.sort((a, b) => b[sortKey] - a[sortKey]);
+
+  const top = rows.slice(0, 80);
+  const blCount = (state.config.blacklist || []).length;
+  $("scanCountText").textContent = `検出: ${rows.length.toLocaleString()}件（上位${top.length}件表示）｜ 除外中: ${blCount}件`;
+  $("openBlQuickBtn").textContent = `除外管理 (${blCount})`;
+
+  if (!top.length) {
+    $("scanList").innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">該当ルートがありません（最小出来高・利益率を下げてお試しください）</div>`;
+    return;
+  }
+
+  $("scanList").innerHTML = top.map((r, i) => {
+    const ia = itemById[r.a], ib = itemById[r.b], ic = itemById[r.c];
+    let effCls = "";
+    if (goldLine > 0) effCls = r.profit_per_10k_gold_hub > goldLine ? "ok" : "warn";
+    return `
+      <div class="route-card">
+        <div class="route-head">
+          <span class="route-pct">+${r.profit_pct.toFixed(2)}%</span>
+          <span class="route-eff ${effCls}">1万G効率: ${fmtSigned(r.profit_per_10k_gold_hub)} ${esc(hubName)}</span>
+        </div>
+        <div class="route-path">${esc(ia.name)} → ${esc(ib.name)} → ${esc(ic.name)} → ${esc(ia.name)}</div>
+        <div class="route-cats">${esc(ia.category)} / ${esc(ib.category)} / ${esc(ic.category)}</div>
+        <div class="route-stats">
+          <div>推定最大利益: <b>${fmtRate(r.est_profit_hub)} ${esc(hubName)}</b></div>
+          <div>推定Gold: <b>${r.bottleneck_gold.toLocaleString()} G</b></div>
+          <div>回転上限: ${fmtRate(r.bottleneck_a)} ${esc(shortName(ia.name, 7))}</div>
+          <div>最小出来高: ${fmtRate(r.min_edge_hub)} ${esc(hubName)}</div>
+        </div>
+        <div class="route-actions">
+          <button class="sm" onclick="quickExclude('${esc(r.a)}')">A除外</button>
+          <button class="sm" onclick="quickExclude('${esc(r.b)}')">B除外</button>
+          <button class="sm" onclick="quickExclude('${esc(r.c)}')">C除外</button>
+          <button class="sm primary" onclick="sendToTriangle(${i})">板検証へ</button>
+        </div>
+      </div>`;
+  }).join("");
+  state._visibleScanRows = top;
+}
+
+window.sendToTriangle = function(idx) {
+  const r = state._visibleScanRows?.[idx];
+  if (!r) return;
+  $("triA").value = r.a;
+  $("triB").value = r.b;
+  $("triC").value = r.c;
+  loadTriRatesFromGraph(r.rateMode || "vwap");
+  switchTab("tri");
+};
+
+window.quickExclude = function(cid) {
+  const item = state.graph.itemById[cid];
+  if (!item) return;
+  if (!state.config.blacklist.includes(cid)) {
+    state.config.blacklist.push(cid);
+    state.config.blacklistNames[cid] = item.name;
+    renderBlacklistUI();
+    runScanner();
+    scheduleSyncConfig();
+    toast(`「${item.name}」を除外しました`);
+  }
+};
+
+/* =========================================================
+ * タブ2: 左右比較 ＆ 全一覧
+ * ========================================================= */
+
+function getPairRate(srcId, dstId) {
+  const direct = state.graph.edges[srcId]?.[dstId];
+  if (direct) return [direct.vwap, true];
+  const s = state.graph.itemById[srcId], d = state.graph.itemById[dstId];
+  if (s && d && d.primaryValue > 0) return [s.primaryValue / d.primaryValue, false];
+  return [0, false];
+}
+
+function renderPairView() {
+  const l = state.graph.itemById[$("leftSelect").value];
+  const r = state.graph.itemById[$("rightSelect").value];
+  if (!l || !r) return;
+
+  const qty = Number($("leftAmount").value || 1);
+  const [lr, isDirect] = getPairRate(l.id, r.id);
+  const [rl] = getPairRate(r.id, l.id);
+  const tag = isDirect ? "直接ペア実約定" : "基準通貨経由";
+  $("pairResult").innerHTML =
+    `${fmtRate(qty)} ${esc(l.name)} ＝ ${fmtRate(qty * lr)} ${esc(r.name)}<br>` +
+    `<span style="font-size:12px; color:var(--muted);">1 ${esc(r.name)} ＝ ${fmtRate(rl)} ${esc(l.name)} ｜ ${tag}</span>`;
+
+  $("subLeftBtn").textContent = `左基準: ${shortName(l.name, 8)}`;
+  $("subRightBtn").textContent = `右基準: ${shortName(r.name, 8)}`;
+
+  const base = state.pairSide === "left" ? l : r;
+  const kw = $("pairSearch").value.trim().toLowerCase();
+  const rows = state.graph.items.filter((it) =>
+    it.id !== base.id &&
+    (!kw || `${it.name} ${it.category} ${it.id}`.toLowerCase().includes(kw))
+  ).slice(0, 120);
+
+  $("pairTableWrap").innerHTML = rows.map((other) => {
+    const [bo, direct] = getPairRate(base.id, other.id);
+    const [ob] = getPairRate(other.id, base.id);
+    return `
+      <div class="rate-list-item" onclick="pickPairItem('${esc(other.id)}')">
+        <div>
+          <div class="rl-name">${esc(other.name)}${direct ? ' <span style="color:var(--gold);">★</span>' : ''}</div>
+          <div class="rl-cat">${esc(other.category)} ｜ 出来高 ${fmtRate(other.volumeHub)}</div>
+        </div>
+        <div class="rl-vals">
+          <div class="main-v">1選択 = ${fmtRate(bo)}</div>
+          <div style="color:var(--muted);">1他 = ${fmtRate(ob)}</div>
+        </div>
+      </div>`;
+  }).join("") || `<div style="padding:14px; text-align:center; color:var(--muted);">該当アイテムなし</div>`;
+}
+
+window.pickPairItem = function(cid) {
+  if (state.pairSide === "left") $("rightSelect").value = cid;
+  else $("leftSelect").value = cid;
+  renderPairView();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+/* =========================================================
+ * タブ3: 3アイテム板検証（支払:受取 ＆ Gold効率）
+ * ========================================================= */
+
+const RATIO_PAIRS = [
+  ["AB", "BA", "srcAB"],
+  ["BC", "CB", "srcBC"],
+  ["CA", "AC", "srcCA"],
+];
+
+function setRatioInput(code, rate) {
+  const [g, w] = rateToRatio(rate);
+  $(`give${code}`).value = g;
+  $(`get${code}`).value = w;
+}
+
+function getRatioRate(code) {
+  const give = Number($(`give${code}`).value || 0);
+  const get = Number($(`get${code}`).value || 0);
+  return give > 0 ? get / give : 0;
+}
+
+function loadTriRatesFromGraph(mode = "vwap") {
+  const a = state.graph.itemById[$("triA").value];
+  const b = state.graph.itemById[$("triB").value];
+  const c = state.graph.itemById[$("triC").value];
+  if (!a || !b || !c) return;
+
+  state.updatingTri = true;
+  const sa = shortName(a.name, 7), sb = shortName(b.name, 7), sc = shortName(c.name, 7);
+  $("lblAB").textContent = `${sa}→${sb}`; $("lblBA").textContent = `${sb}→${sa}`;
+  $("lblBC").textContent = `${sb}→${sc}`; $("lblCB").textContent = `${sc}→${sb}`;
+  $("lblCA").textContent = `${sc}→${sa}`; $("lblAC").textContent = `${sa}→${sc}`;
+
+  $("feeALabel").textContent = `${sa}受取G`; $("feeA").value = guessGoldFee(a);
+  $("feeBLabel").textContent = `${sb}受取G`; $("feeB").value = guessGoldFee(b);
+  $("feeCLabel").textContent = `${sc}受取G`; $("feeC").value = guessGoldFee(c);
+
+  const specs = [
+    ["AB", "BA", "srcAB", a, b],
+    ["BC", "CB", "srcBC", b, c],
+    ["CA", "AC", "srcCA", c, a],
+  ];
+  for (const [fwd, rev, srcId, it1, it2] of specs) {
+    const ef = state.graph.edges[it1.id]?.[it2.id];
+    const er = state.graph.edges[it2.id]?.[it1.id];
+    if (ef && er) {
+      setRatioInput(fwd, ef[mode]);
+      setRatioInput(rev, er[mode]);
+      $(srcId).textContent = `${mode === "vwap" ? "VWAP" : "保守的"} 出来高:${fmtRate(ef.vol_hub)}`;
+      $(srcId).style.color = "var(--green)";
+    } else {
+      setRatioInput(fwd, it1.primaryValue / it2.primaryValue);
+      setRatioInput(rev, it2.primaryValue / it1.primaryValue);
+      $(srcId).textContent = "直接板なし(基準換算)";
+      $(srcId).style.color = "var(--orange)";
+    }
+  }
+  state.updatingTri = false;
+  recalcTriangle();
+}
+
+function recalcTriangle() {
+  const a = state.graph.itemById[$("triA").value];
+  const b = state.graph.itemById[$("triB").value];
+  const c = state.graph.itemById[$("triC").value];
+  if (!a || !b || !c) return;
+
+  const hubName = shortName(state.graph.itemById[state.graph.hubId]?.name || "基準", 8);
+  const start = Number($("triStart").value || 1);
+  const goldVal10k = Number($("goldVal10k").value || 0);
+  const feeA = Number($("feeA").value || 0);
+  const feeB = Number($("feeB").value || 0);
+  const feeC = Number($("feeC").value || 0);
+
+  const rAB = getRatioRate("AB"), rBC = getRatioRate("BC"), rCA = getRatioRate("CA");
+  const rAC = getRatioRate("AC"), rCB = getRatioRate("CB"), rBA = getRatioRate("BA");
+
+  const renderCard = (elId, title, m1Name, m1Qty, m1Fee, m2Name, m2Qty, m2Fee, endQty) => {
+    const diff = endQty - start;
+    const pct = start > 0 ? (diff / start) * 100 : 0;
+    const g1 = Math.ceil(m1Qty * m1Fee);
+    const g2 = Math.ceil(m2Qty * m2Fee);
+    const g3 = Math.ceil(endQty * feeA);
+    const totG = g1 + g2 + g3;
+
+    const p10kA = totG > 0 ? (diff / totG) * 10000 : 0;
+    const p10kHub = p10kA * a.primaryValue;
+
+    let netHtml = `<div class="res-net c-muted" style="font-size:12px;">「1万G換算コスト」入力でGold控除後の実質純利益を判定</div>`;
+    if (goldVal10k > 0 && a.primaryValue > 0) {
+      const gCostA = ((totG / 10000) * goldVal10k) / a.primaryValue;
+      const net = diff - gCostA;
+      const netPct = start > 0 ? (net / start) * 100 : 0;
+      const cls = net > 1e-6 ? "c-green" : "c-red";
+      netHtml = `<div class="res-net ${cls}">実質純利益 (G控除 -${fmtRate(gCostA)}): ${fmtSigned(net)} ${esc(shortName(a.name, 8))} (${net >= 0 ? "+" : ""}${netPct.toFixed(2)}%) ${net > 1e-6 ? "【黒字】" : "【Gold負け】"}</div>`;
+    }
+
+    const gCls = diff > 1e-6 ? "c-green" : (diff < -1e-6 ? "c-red" : "");
+    $(elId).innerHTML = `
+      <div style="font-weight:700; font-size:13px;">${esc(title)}</div>
+      <div class="res-steps">${fmtRate(start)} ${esc(a.name)} → ${fmtRate(m1Qty)} ${esc(m1Name)} → ${fmtRate(m2Qty)} ${esc(m2Name)} → ${fmtRate(endQty)} ${esc(a.name)}</div>
+      <div class="res-gross ${gCls}">粗利: ${fmtSigned(diff)} ${esc(a.name)} (${diff >= 0 ? "+" : ""}${pct.toFixed(2)}%)</div>
+      <div class="res-gold">総Gold: ${totG.toLocaleString()} G（①${g1.toLocaleString()} ＋ ②${g2.toLocaleString()} ＋ ③${g3.toLocaleString()}）</div>
+      <div class="res-eff">Gold効率: 1万Gあたり ${fmtSigned(p10kA)} ${esc(shortName(a.name, 7))}（基準: ${fmtSigned(p10kHub)} ${esc(hubName)}）</div>
+      ${netHtml}`;
+  };
+
+  const cwB = start * rAB, cwC = cwB * rBC, cwEnd = cwC * rCA;
+  renderCard("cwResult", `ルート1: ${a.name} → ${b.name} → ${c.name} → ${a.name}`, b.name, cwB, feeB, c.name, cwC, feeC, cwEnd);
+
+  const ccwC = start * rAC, ccwB = ccwC * rCB, ccwEnd = ccwB * rBA;
+  renderCard("ccwResult", `ルート2: ${a.name} → ${c.name} → ${b.name} → ${a.name}`, c.name, ccwC, feeC, b.name, ccwB, feeB, ccwEnd);
+
+  const dirC = start * rAC;
+  const bDiff = cwC - dirC;
+  const bPct = dirC > 0 ? (bDiff / dirC) * 100 : 0;
+  const dirG = Math.ceil(dirC * feeC);
+  const viaG = Math.ceil(cwB * feeB) + Math.ceil(cwC * feeC);
+  const exG = viaG - dirG;
+  $("bridgeResult").innerHTML =
+    `<b>経由チェック（${fmtRate(start)} ${esc(a.name)} → ${esc(c.name)}）</b><br>` +
+    `直接: ${fmtRate(dirC)} (${dirG.toLocaleString()}G) ／ ${esc(b.name)}経由: ${fmtRate(cwC)} (${viaG.toLocaleString()}G)<br>` +
+    `差額: <b class="${bDiff >= 0 ? "c-green" : "c-red"}">${fmtSigned(bDiff)} (${bDiff >= 0 ? "+" : ""}${bPct.toFixed(2)}%)</b> ｜ Gold差: ${exG >= 0 ? "+" : ""}${exG.toLocaleString()}G`;
+}
+
+/* =========================================================
+ * UI同期・リーグ切替・除外リスト
+ * ========================================================= */
+
+function applyConfigToUI() {
+  const c = state.config;
+  $("scanSort").value = c.sortKey || "profit_per_10k_gold_hub";
+  $("scanMode").value = c.rateMode || "vwap";
+  $("scanMinVol").value = c.minVol ?? 100;
+  $("scanMinProfit").value = c.minProfit ?? 1;
+  $("scanCurrencyOnly").checked = Boolean(c.currencyOnly);
+  $("goldVal10k").value = c.goldValuePer10kHub ?? 0;
+
+  $("notifyEnabled").checked = Boolean(c.notifyEnabled);
+  $("notifyThreshold").value = c.notifyThreshold ?? 5;
+  updateWebhookLabel();
+  renderBlacklistUI();
+}
+
+function updateWebhookLabel() {
+  $("webhookLabel").textContent = state.config.hasWebhook
+    ? `Discord Webhook URL（設定済み ${state.config.webhookHint || ""}）`
+    : "Discord Webhook URL（未設定）";
+}
+
+function collectConfigFromUI() {
+  state.config.sortKey = $("scanSort").value;
+  state.config.rateMode = $("scanMode").value;
+  state.config.minVol = Number($("scanMinVol").value || 0);
+  state.config.minProfit = Number($("scanMinProfit").value || 0);
+  state.config.currencyOnly = $("scanCurrencyOnly").checked;
+  state.config.goldValuePer10kHub = Number($("goldVal10k").value || 0);
+  state.config.notifyEnabled = $("notifyEnabled").checked;
+  state.config.notifyThreshold = Number($("notifyThreshold").value || 5);
+  if ($("notifyLeague").value) state.config.league = $("notifyLeague").value;
+}
+
+function populateLeagues(leagues) {
+  const sel = $("leagueSelect");
+  const nSel = $("notifyLeague");
+  const target = state.config.league && leagues.includes(state.config.league)
+    ? state.config.league
+    : (leagues[0] || "Standard");
+
+  sel.innerHTML = leagues.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join("");
+  nSel.innerHTML = sel.innerHTML;
+  sel.value = target;
+  nSel.value = target;
+  onLeagueChanged();
+}
+
+function onLeagueChanged() {
+  if (!state.payload) return;
+  const lg = $("leagueSelect").value;
+  const raw = state.payload.markets[lg] || [];
+  state.graph = buildLeagueGraph(raw, state.payload.meta || {});
+  const items = state.graph.items;
+  const hubName = state.graph.itemById[state.graph.hubId]?.name || "-";
+
+  const dt = new Date(state.payload.timestamp * 1000);
+  const hhmm = dt.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
+  $("statusText").textContent = `ダイジェスト ${hhmm} ｜ ${items.length}種 / ${raw.length}ペア`;
+  $("summaryMini").textContent = `基準: ${shortName(hubName, 8)}`;
+  $("minVolLabel").textContent = `最小出来高 (${shortName(hubName, 7)}換算)`;
+  $("goldValLabel").textContent = `1万G換算 (${shortName(hubName, 6)})`;
+
+  const optsHtml = items.map((it) => `<option value="${esc(it.id)}">${esc(it.name)} [${esc(it.category)}]</option>`).join("");
+  $("scanStart").innerHTML = `<option value="">すべて（全パターン総当たり）</option>` + optsHtml;
+  $("leftSelect").innerHTML = optsHtml;
+  $("rightSelect").innerHTML = optsHtml;
+  $("triA").innerHTML = optsHtml;
+  $("triB").innerHTML = optsHtml;
+  $("triC").innerHTML = optsHtml;
+  $("blAddSelect").innerHTML = optsHtml;
+
+  if (items.length >= 2) {
+    $("leftSelect").value = items[0].id;
+    $("rightSelect").value = items[1].id;
+    $("triA").value = items[0].id;
+    $("triB").value = items[1].id;
+    $("triC").value = items[Math.min(2, items.length - 1)].id;
+  }
+
+  renderBlacklistUI();
+  runScanner();
+  renderPairView();
+  loadTriRatesFromGraph("vwap");
+}
+
+function renderBlacklistUI() {
+  const list = state.config.blacklist || [];
+  const names = state.config.blacklistNames || {};
+  $("openBlQuickBtn").textContent = `除外管理 (${list.length})`;
+  if (!list.length) {
+    $("blList").innerHTML = `<div style="font-size:12px; color:var(--muted); padding:6px 0;">除外アイテムはありません</div>`;
+    return;
+  }
+  $("blList").innerHTML = list.map((cid) => {
+    const nm = state.graph.itemById[cid]?.name || names[cid] || cid;
+    return `
+      <div class="bl-item">
+        <span>${esc(nm)}</span>
+        <button class="sm danger" onclick="removeBlacklist('${esc(cid)}')">解除</button>
+      </div>`;
+  }).join("");
+}
+
+window.removeBlacklist = function(cid) {
+  state.config.blacklist = (state.config.blacklist || []).filter((x) => x !== cid);
+  delete state.config.blacklistNames[cid];
+  renderBlacklistUI();
+  runScanner();
+  scheduleSyncConfig();
+};
+
+/* =========================================================
+ * イベント結線
+ * ========================================================= */
+
+document.querySelectorAll("nav button").forEach((btn) => {
+  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+});
+
+$("refreshBtn").addEventListener("click", () => fetchFromGas(true));
+$("leagueSelect").addEventListener("change", onLeagueChanged);
+
+["scanMode", "scanMinVol", "scanMinProfit", "scanStart", "scanCurrencyOnly"].forEach((id) => {
+  $(id).addEventListener("change", () => { runScanner(); scheduleSyncConfig(); });
+});
+$("scanSort").addEventListener("change", () => { renderScanList(); scheduleSyncConfig(); });
+$("scanKeyword").addEventListener("input", renderScanList);
+$("openBlQuickBtn").addEventListener("click", () => switchTab("settings"));
+
+// 左右比較
+["leftAmount", "leftSelect", "rightSelect"].forEach((id) => {
+  $(id).addEventListener("change", renderPairView);
+});
+$("leftAmount").addEventListener("input", renderPairView);
+$("pairSearch").addEventListener("input", renderPairView);
+$("swapBtn").addEventListener("click", () => {
+  const tmp = $("leftSelect").value;
+  $("leftSelect").value = $("rightSelect").value;
+  $("rightSelect").value = tmp;
+  renderPairView();
+});
+$("subLeftBtn").addEventListener("click", () => {
+  state.pairSide = "left";
+  $("subLeftBtn").classList.add("active");
+  $("subRightBtn").classList.remove("active");
+  renderPairView();
+});
+$("subRightBtn").addEventListener("click", () => {
+  state.pairSide = "right";
+  $("subRightBtn").classList.add("active");
+  $("subLeftBtn").classList.remove("active");
+  renderPairView();
+});
+
+// 板検証
+["triA", "triB", "triC"].forEach((id) => {
+  $(id).addEventListener("change", () => loadTriRatesFromGraph("vwap"));
+});
+$("triStart").addEventListener("input", recalcTriangle);
+$("goldVal10k").addEventListener("input", () => {
+  recalcTriangle();
+  renderScanList();
+  scheduleSyncConfig();
+});
+$("resetVwapBtn").addEventListener("click", () => loadTriRatesFromGraph("vwap"));
+$("resetConsBtn").addEventListener("click", () => loadTriRatesFromGraph("conservative"));
+
+[["feeA", "triA"], ["feeB", "triB"], ["feeC", "triC"]].forEach(([feeId, selId]) => {
+  $(feeId).addEventListener("change", () => {
+    if (state.updatingTri) return;
+    const cid = $(selId).value;
+    if (cid) {
+      state.config.goldFeeOverrides[cid] = Number($(feeId).value || 0);
+      runScanner();
+      recalcTriangle();
+      scheduleSyncConfig();
+    }
+  });
+});
+
+for (const [fwd, rev, srcId] of RATIO_PAIRS) {
+  const bind = (code, opp) => {
+    const handler = () => {
+      if (state.updatingTri) return;
+      state.updatingTri = true;
+      if ($("lockInverse").checked) {
+        $(`give${opp}`).value = $(`get${code}`).value;
+        $(`get${opp}`).value = $(`give${code}`).value;
+      }
+      $(srcId).textContent = "手動比率入力中";
+      $(srcId).style.color = "var(--blue)";
+      state.updatingTri = false;
+      recalcTriangle();
+    };
+    $(`give${code}`).addEventListener("input", handler);
+    $(`get${code}`).addEventListener("input", handler);
+  };
+  bind(fwd, rev);
+  bind(rev, fwd);
+}
+
+// 設定・Discord・除外
+$("gasUrlInput").value = state.gasUrl;
+$("pinInput").value = state.pin;
+$("saveGasBtn").addEventListener("click", () => {
+  state.gasUrl = $("gasUrlInput").value.trim();
+  state.pin = $("pinInput").value.trim();
+  localStorage.setItem("poe2_gas_url", state.gasUrl);
+  localStorage.setItem("poe2_gas_pin", state.pin);
+  fetchFromGas(true);
+});
+
+$("syncSaveBtn").addEventListener("click", async () => {
+  const wh = $("webhookInput").value.trim();
+  const extra = wh ? { webhookUrl: wh } : {};
+  const res = await postToGas("save_config", extra);
+  if (res) {
+    $("webhookInput").value = "";
+    toast("設定をGASへ同期しました");
+  }
+});
+
+$("testDiscordBtn").addEventListener("click", async () => {
+  const wh = $("webhookInput").value.trim();
+  const extra = wh ? { webhookUrl: wh } : {};
+  toast("Discordへテスト送信中...");
+  const res = await postToGas("test_discord", extra);
+  if (res) {
+    $("webhookInput").value = "";
+    toast(res.message || "送信しました");
+  }
+});
+
+$("blAddBtn").addEventListener("click", () => {
+  const cid = $("blAddSelect").value;
+  if (cid) quickExclude(cid);
+});
+$("blClearBtn").addEventListener("click", () => {
+  state.config.blacklist = [];
+  state.config.blacklistNames = {};
+  renderBlacklistUI();
+  runScanner();
+  scheduleSyncConfig();
+  toast("除外リストをすべて解除しました");
+});
+
+// 初回起動
+if (state.gasUrl) {
+  fetchFromGas(false);
+} else {
+  switchTab("settings");
+}
+</script>
+</body>
+</html>
